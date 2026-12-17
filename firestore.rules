@@ -1,0 +1,794 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — DevHub Platform (Android)
+// ===============================================================
+//
+// Collection: users/{userId}
+// Document ID: Firebase Auth UID
+// Fields (Private — contains email PII; readable only by owner or admin):
+//   - uid: string (required, immutable, == userId, 1..128 chars)
+//   - displayName: string (required, 1..80 chars)
+//   - email: string | null (optional, valid email <= 254 chars, or empty/null for anonymous)
+//   - photoUrl: string | null (optional, http(s) URL <= 1000 chars, or empty/null)
+//   - bio: string | null (optional, 0..500 chars)
+//   - role: string (required, 'user' | 'admin'; users can only create 'user' and cannot change role)
+//   - isAnonymous: bool (optional, immutable after creation for non-admins)
+//   - createdAt: timestamp | null (optional, immutable after creation)
+//   - updatedAt: timestamp | null (optional)
+//
+// Collection: users_public/{userId}
+// Document ID: Firebase Auth UID
+// Fields (Public-to-signed-in profile mirror — strictly NO email/PII):
+//   - uid: string (required, immutable, == userId, 1..128 chars)
+//   - displayName: string (required, 1..80 chars)
+//   - photoUrl: string | null (optional, http(s) URL <= 1000 chars, or empty/null)
+//   - bio: string | null (optional, 0..500 chars)
+//   - isAnonymous: bool (optional, immutable after creation for non-admins)
+//   - createdAt: timestamp | null (optional, immutable after creation)
+//   - updatedAt: timestamp | null (optional)
+//
+// Collection: tools/{toolId}
+// Document ID: Auto-generated or slug ID
+// Fields (Admin-managed developer tools catalog):
+//   - id: string | null (optional, 1..128 chars)
+//   - name: string (required, 1..100 chars)
+//   - tagline: string | null (optional, 0..160 chars)
+//   - description: string (required, 1..5000 chars)
+//   - category: string (required, 1..40 chars)
+//   - creatorName: string (required, 1..80 chars)
+//   - tags: list<string> (optional, <= 10 items, each 1..40 chars)
+//   - websiteUrl: string | null (optional, http(s) URL <= 500 chars)
+//   - repoUrl: string | null (optional, http(s) URL <= 500 chars)
+//   - iconUrl: string | null (optional, http(s) URL <= 1000 chars)
+//   - isFeatured: bool (optional)
+//   - createdByUid: string | null (optional, 1..128 chars)
+//   - createdAt: timestamp | null (optional, immutable)
+//   - updatedAt: timestamp | null (optional)
+//
+// Collection: tool_requests/{requestId}
+// Document ID: Auto-generated ID
+// Fields (User & guest requests to submit a developer tool):
+//   - id: string | null (optional, 1..128 chars)
+//   - requesterUid: string (required, immutable, == request.auth.uid on create, 1..128 chars)
+//   - requesterName: string | null (optional, 0..80 chars)
+//   - toolName: string (required, 2..100 chars)
+//   - tagline: string | null (optional, 0..160 chars)
+//   - description: string (required, 10..3000 chars)
+//   - category: string | null (optional, 0..40 chars)
+//   - creatorName: string (required, 2..80 chars)
+//   - websiteUrl: string | null (optional, http(s) URL <= 500 chars)
+//   - repoUrl: string | null (optional, http(s) URL <= 500 chars)
+//   - tags: list<string> (optional, <= 10 items, each 1..40 chars)
+//   - status: string (required, 'pending' on create; 'pending' | 'approved' | 'rejected' via admin)
+//   - adminNote: string | null (optional, 0..1000 chars; admin-only)
+//   - reviewedAt: timestamp | null (optional; admin-only)
+//   - reviewedByUid: string | null (optional, 1..128 chars; admin-only)
+//   - createdAt: timestamp | null (optional, immutable)
+//   - updatedAt: timestamp | null (optional)
+//
+// Collection: blog_posts/{postId}
+// Document ID: Auto-generated or slug ID
+// Fields (Official Developer Blog):
+//   - id: string | null (optional, 1..128 chars)
+//   - title: string (required, 1..200 chars)
+//   - summary: string | null (optional, 0..500 chars)
+//   - content: string | null (optional, 0..50000 chars)
+//   - body: string | null (optional, 0..50000 chars)
+//   - category: string | null (optional, 0..60 chars)
+//   - tags: list<string> (optional, <= 10 items, each 1..40 chars)
+//   - coverImageUrl: string | null (optional, http(s) URL <= 1000 chars)
+//   - authorUid: string | null (optional, 1..128 chars)
+//   - authorName: string | null (optional, 1..80 chars)
+//   - isPublished: bool (required)
+//   - likeCount: int (required, >= 0; non-admins may only change by +/-1 atomically with likes/{uid})
+//   - readTimeMinutes: int | null (optional, 1..180)
+//   - publishedAt: timestamp | null (optional)
+//   - createdAt: timestamp | null (optional, immutable)
+//   - updatedAt: timestamp | null (optional)
+//
+//   Subcollection: blog_posts/{postId}/likes/{uid}
+//   - uid: string (optional, == uid)
+//   - createdAt: timestamp | null (optional)
+//
+//   Subcollection: blog_posts/{postId}/comments/{commentId}
+//   - id: string | null (optional, 1..128 chars)
+//   - authorUid: string (required, == request.auth.uid on create, 1..128 chars)
+//   - authorName: string | null (optional, 1..80 chars)
+//   - authorPhotoUrl: string | null (optional, http(s) URL <= 1000 chars)
+//   - body: string (required, 1..2000 chars)
+//   - createdAt: timestamp | null (optional)
+//   - updatedAt: timestamp | null (optional)
+//
+// Collection: community_posts/{postId}
+// Document ID: Auto-generated ID
+// Fields (Community Feed):
+//   - id: string | null (optional, 1..128 chars)
+//   - authorUid: string (required, immutable, == request.auth.uid on create, 1..128 chars)
+//   - authorName: string | null (optional, 1..80 chars)
+//   - authorPhotoUrl: string | null (optional, http(s) URL <= 1000 chars)
+//   - title: string (required, 3..140 chars)
+//   - body: string (required, 5..5000 chars)
+//   - topic: string | null (optional, 1..40 chars)
+//   - tags: list<string> (optional, <= 10 items, each 1..40 chars)
+//   - upvotes: int (required, == 0 on create, >= 0; +/-1 atomically with likes/{uid})
+//   - commentCount: int (required, == 0 on create, >= 0; +1 increment allowed)
+//   - createdAt: timestamp | null (optional, immutable)
+//   - updatedAt: timestamp | null (optional)
+//
+//   Subcollection: community_posts/{postId}/likes/{uid}
+//   Subcollection: community_posts/{postId}/comments/{commentId}
+//
+// Collection: questions/{questionId}
+// Document ID: Auto-generated ID
+// Fields (Q & A Forum):
+//   - id: string | null (optional, 1..128 chars)
+//   - authorUid: string (required, immutable, == request.auth.uid on create, 1..128 chars)
+//   - authorName: string | null (optional, 1..80 chars)
+//   - authorPhotoUrl: string | null (optional, http(s) URL <= 1000 chars)
+//   - title: string (required, 5..160 chars)
+//   - body: string (required, 10..6000 chars)
+//   - tags: list<string> (optional, <= 10 items, each 1..40 chars)
+//   - isResolved: bool (required, false on create)
+//   - acceptedAnswerId: string | null (optional, 0..128 chars; must exist in answers subcollection if non-empty)
+//   - answerCount: int (required, == 0 on create, >= 0; +1 increment allowed)
+//   - upvotes: int (required, == 0 on create, >= 0; +/-1 atomically with likes/{uid})
+//   - createdAt: timestamp | null (optional, immutable)
+//   - updatedAt: timestamp | null (optional)
+//
+//   Subcollection: questions/{questionId}/likes/{uid}
+//   Subcollection: questions/{questionId}/answers/{answerId}
+//   - id: string | null (optional, 1..128 chars)
+//   - authorUid: string (required, immutable, == request.auth.uid on create, 1..128 chars)
+//   - authorName: string | null (optional, 1..80 chars)
+//   - authorPhotoUrl: string | null (optional, http(s) URL <= 1000 chars)
+//   - body: string (required, 2..6000 chars)
+//   - isAccepted: bool (required, false on create; toggleable only by question author or admin)
+//   - upvotes: int (required, == 0 on create, >= 0; +/-1 atomically with likes/{uid})
+//   - createdAt: timestamp | null (optional, immutable)
+//   - updatedAt: timestamp | null (optional)
+//
+//   Subcollection: questions/{questionId}/answers/{answerId}/likes/{uid}
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isRegisteredUser() {
+      return isSignedIn() &&
+        'firebase' in request.auth.token &&
+        'sign_in_provider' in request.auth.token.firebase &&
+        request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        ('email' in request.auth.token &&
+         request.auth.token.email == 'raghavarora1301@gmail.com' &&
+         'email_verified' in request.auth.token &&
+         request.auth.token.email_verified == true) ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
+      );
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+
+    function isValidOptionalNullableString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+        request.resource.data[field] == null ||
+        (request.resource.data[field] is string &&
+         request.resource.data[field].size() >= minLen &&
+         request.resource.data[field].size() <= maxLen);
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+        (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isValidOptionalUrl(field, maxLen) {
+      return !(field in request.resource.data) ||
+        request.resource.data[field] == null ||
+        request.resource.data[field] == '' ||
+        (request.resource.data[field] is string &&
+         request.resource.data[field].size() <= maxLen &&
+         isValidUrl(request.resource.data[field]));
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidOptionalEmail(field) {
+      return !(field in request.resource.data) ||
+        request.resource.data[field] == null ||
+        request.resource.data[field] == '' ||
+        (request.resource.data[field] is string &&
+         request.resource.data[field].size() <= 254 &&
+         isValidEmail(request.resource.data[field]));
+    }
+
+    function isValidOptionalTimestamp(field) {
+      return !(field in request.resource.data) ||
+        request.resource.data[field] == null ||
+        request.resource.data[field] is timestamp;
+    }
+
+    function isValidStringList(listData, maxSize, maxItemLen) {
+      return listData is list &&
+        listData.size() <= maxSize &&
+        (listData.size() < 1 || (listData[0] is string && listData[0].size() >= 1 && listData[0].size() <= maxItemLen)) &&
+        (listData.size() < 2 || (listData[1] is string && listData[1].size() >= 1 && listData[1].size() <= maxItemLen)) &&
+        (listData.size() < 3 || (listData[2] is string && listData[2].size() >= 1 && listData[2].size() <= maxItemLen)) &&
+        (listData.size() < 4 || (listData[3] is string && listData[3].size() >= 1 && listData[3].size() <= maxItemLen)) &&
+        (listData.size() < 5 || (listData[4] is string && listData[4].size() >= 1 && listData[4].size() <= maxItemLen)) &&
+        (listData.size() < 6 || (listData[5] is string && listData[5].size() >= 1 && listData[5].size() <= maxItemLen)) &&
+        (listData.size() < 7 || (listData[6] is string && listData[6].size() >= 1 && listData[6].size() <= maxItemLen)) &&
+        (listData.size() < 8 || (listData[7] is string && listData[7].size() >= 1 && listData[7].size() <= maxItemLen)) &&
+        (listData.size() < 9 || (listData[8] is string && listData[8].size() >= 1 && listData[8].size() <= maxItemLen)) &&
+        (listData.size() < 10 || (listData[9] is string && listData[9].size() >= 1 && listData[9].size() <= maxItemLen));
+    }
+
+    function createdAtImmutable() {
+      return !('createdAt' in resource.data) ||
+        request.resource.data.createdAt == resource.data.createdAt;
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidUser(data, userId) {
+      return hasOnlyAllowedFields([
+          'uid', 'displayName', 'email', 'photoUrl', 'bio',
+          'role', 'isAnonymous', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields(['uid', 'displayName', 'role']) &&
+        data.uid is string &&
+        data.uid == userId &&
+        data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        validStringLength('displayName', 1, 80) &&
+        isValidOptionalEmail('email') &&
+        isValidOptionalUrl('photoUrl', 1000) &&
+        isValidOptionalNullableString('bio', 0, 500) &&
+        data.role in ['user', 'admin'] &&
+        (!('isAnonymous' in data) || data.isAnonymous is bool) &&
+        isValidOptionalTimestamp('createdAt') &&
+        isValidOptionalTimestamp('updatedAt');
+    }
+
+    function isValidPublicUser(data, userId) {
+      return hasOnlyAllowedFields([
+          'uid', 'displayName', 'photoUrl', 'bio',
+          'isAnonymous', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields(['uid', 'displayName']) &&
+        data.uid is string &&
+        data.uid == userId &&
+        data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        validStringLength('displayName', 1, 80) &&
+        isValidOptionalUrl('photoUrl', 1000) &&
+        isValidOptionalNullableString('bio', 0, 500) &&
+        (!('isAnonymous' in data) || data.isAnonymous is bool) &&
+        isValidOptionalTimestamp('createdAt') &&
+        isValidOptionalTimestamp('updatedAt');
+    }
+
+    function isValidTool(data) {
+      return hasOnlyAllowedFields([
+          'id', 'name', 'tagline', 'description', 'category', 'creatorName',
+          'tags', 'websiteUrl', 'repoUrl', 'iconUrl', 'isFeatured',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields(['name', 'description', 'category', 'creatorName']) &&
+        isValidOptionalNullableString('id', 1, 128) &&
+        validStringLength('name', 1, 100) &&
+        isValidOptionalNullableString('tagline', 0, 160) &&
+        validStringLength('description', 1, 5000) &&
+        validStringLength('category', 1, 40) &&
+        validStringLength('creatorName', 1, 80) &&
+        (!('tags' in data) || isValidStringList(data.tags, 10, 40)) &&
+        isValidOptionalUrl('websiteUrl', 500) &&
+        isValidOptionalUrl('repoUrl', 500) &&
+        isValidOptionalUrl('iconUrl', 1000) &&
+        (!('isFeatured' in data) || data.isFeatured is bool) &&
+        isValidOptionalNullableString('createdByUid', 1, 128) &&
+        isValidOptionalTimestamp('createdAt') &&
+        isValidOptionalTimestamp('updatedAt');
+    }
+
+    function isValidToolRequest(data) {
+      return hasOnlyAllowedFields([
+          'id', 'requesterUid', 'requesterName', 'toolName', 'tagline',
+          'description', 'category', 'creatorName', 'websiteUrl', 'repoUrl',
+          'tags', 'status', 'adminNote', 'reviewedAt', 'reviewedByUid',
+          'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields(['requesterUid', 'toolName', 'creatorName', 'description', 'status']) &&
+        isValidOptionalNullableString('id', 1, 128) &&
+        validStringLength('requesterUid', 1, 128) &&
+        isValidOptionalNullableString('requesterName', 0, 80) &&
+        validStringLength('toolName', 2, 100) &&
+        isValidOptionalNullableString('tagline', 0, 160) &&
+        validStringLength('description', 10, 3000) &&
+        isValidOptionalNullableString('category', 0, 40) &&
+        validStringLength('creatorName', 2, 80) &&
+        isValidOptionalUrl('websiteUrl', 500) &&
+        isValidOptionalUrl('repoUrl', 500) &&
+        (!('tags' in data) || isValidStringList(data.tags, 10, 40)) &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        isValidOptionalNullableString('adminNote', 0, 1000) &&
+        isValidOptionalTimestamp('reviewedAt') &&
+        isValidOptionalNullableString('reviewedByUid', 1, 128) &&
+        isValidOptionalTimestamp('createdAt') &&
+        isValidOptionalTimestamp('updatedAt');
+    }
+
+    function isValidBlogPost(data) {
+      return hasOnlyAllowedFields([
+          'id', 'title', 'summary', 'content', 'body', 'category', 'tags',
+          'coverImageUrl', 'authorUid', 'authorName', 'isPublished',
+          'likeCount', 'readTimeMinutes', 'publishedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields(['title', 'isPublished', 'likeCount']) &&
+        isValidOptionalNullableString('id', 1, 128) &&
+        validStringLength('title', 1, 200) &&
+        isValidOptionalNullableString('summary', 0, 500) &&
+        isValidOptionalNullableString('content', 0, 50000) &&
+        isValidOptionalNullableString('body', 0, 50000) &&
+        isValidOptionalNullableString('category', 0, 60) &&
+        (!('tags' in data) || isValidStringList(data.tags, 10, 40)) &&
+        isValidOptionalUrl('coverImageUrl', 1000) &&
+        isValidOptionalNullableString('authorUid', 1, 128) &&
+        isValidOptionalNullableString('authorName', 1, 80) &&
+        data.isPublished is bool &&
+        data.likeCount is int && data.likeCount >= 0 &&
+        (!('readTimeMinutes' in data) || data.readTimeMinutes == null ||
+          (data.readTimeMinutes is int && data.readTimeMinutes >= 1 && data.readTimeMinutes <= 180)) &&
+        isValidOptionalTimestamp('publishedAt') &&
+        isValidOptionalTimestamp('createdAt') &&
+        isValidOptionalTimestamp('updatedAt');
+    }
+
+    function isValidCommunityPost(data) {
+      return hasOnlyAllowedFields([
+          'id', 'authorUid', 'authorName', 'authorPhotoUrl', 'title',
+          'body', 'topic', 'tags', 'upvotes', 'commentCount',
+          'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields(['authorUid', 'title', 'body', 'upvotes', 'commentCount']) &&
+        isValidOptionalNullableString('id', 1, 128) &&
+        validStringLength('authorUid', 1, 128) &&
+        isValidOptionalNullableString('authorName', 1, 80) &&
+        isValidOptionalUrl('authorPhotoUrl', 1000) &&
+        validStringLength('title', 3, 140) &&
+        validStringLength('body', 5, 5000) &&
+        isValidOptionalNullableString('topic', 1, 40) &&
+        (!('tags' in data) || isValidStringList(data.tags, 10, 40)) &&
+        data.upvotes is int && data.upvotes >= 0 &&
+        data.commentCount is int && data.commentCount >= 0 &&
+        isValidOptionalTimestamp('createdAt') &&
+        isValidOptionalTimestamp('updatedAt');
+    }
+
+    function isValidQuestion(data) {
+      return hasOnlyAllowedFields([
+          'id', 'authorUid', 'authorName', 'authorPhotoUrl', 'title',
+          'body', 'tags', 'isResolved', 'acceptedAnswerId', 'answerCount',
+          'upvotes', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields(['authorUid', 'title', 'body', 'isResolved', 'answerCount', 'upvotes']) &&
+        isValidOptionalNullableString('id', 1, 128) &&
+        validStringLength('authorUid', 1, 128) &&
+        isValidOptionalNullableString('authorName', 1, 80) &&
+        isValidOptionalUrl('authorPhotoUrl', 1000) &&
+        validStringLength('title', 5, 160) &&
+        validStringLength('body', 10, 6000) &&
+        (!('tags' in data) || isValidStringList(data.tags, 10, 40)) &&
+        data.isResolved is bool &&
+        isValidOptionalNullableString('acceptedAnswerId', 0, 128) &&
+        data.answerCount is int && data.answerCount >= 0 &&
+        data.upvotes is int && data.upvotes >= 0 &&
+        isValidOptionalTimestamp('createdAt') &&
+        isValidOptionalTimestamp('updatedAt');
+    }
+
+    function isValidAnswer(data) {
+      return hasOnlyAllowedFields([
+          'id', 'authorUid', 'authorName', 'authorPhotoUrl', 'body',
+          'isAccepted', 'upvotes', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields(['authorUid', 'body', 'isAccepted', 'upvotes']) &&
+        isValidOptionalNullableString('id', 1, 128) &&
+        validStringLength('authorUid', 1, 128) &&
+        isValidOptionalNullableString('authorName', 1, 80) &&
+        isValidOptionalUrl('authorPhotoUrl', 1000) &&
+        validStringLength('body', 2, 6000) &&
+        data.isAccepted is bool &&
+        data.upvotes is int && data.upvotes >= 0 &&
+        isValidOptionalTimestamp('createdAt') &&
+        isValidOptionalTimestamp('updatedAt');
+    }
+
+    function isValidComment(data) {
+      return hasOnlyAllowedFields([
+          'id', 'authorUid', 'authorName', 'authorPhotoUrl', 'body',
+          'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields(['authorUid', 'body']) &&
+        isValidOptionalNullableString('id', 1, 128) &&
+        validStringLength('authorUid', 1, 128) &&
+        isValidOptionalNullableString('authorName', 1, 80) &&
+        isValidOptionalUrl('authorPhotoUrl', 1000) &&
+        validStringLength('body', 1, 2000) &&
+        isValidOptionalTimestamp('createdAt') &&
+        isValidOptionalTimestamp('updatedAt');
+    }
+
+    function isValidLike(data, uid) {
+      return data.keys().hasOnly(['uid', 'createdAt']) &&
+        (!('uid' in data) || data.uid == uid) &&
+        (!('createdAt' in data) || data.createdAt == null || data.createdAt is timestamp);
+    }
+
+    // Atomic counter consistency helper for like/upvote toggles paired with likes/{uid}
+    function isValidAtomicLikeToggle(field, likeDocPath) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([field]) &&
+        request.resource.data[field] is int &&
+        request.resource.data[field] >= 0 &&
+        (
+          (request.resource.data[field] == resource.data[field] + 1 &&
+           !exists(likeDocPath) &&
+           existsAfter(likeDocPath)) ||
+          (request.resource.data[field] == resource.data[field] - 1 &&
+           exists(likeDocPath) &&
+           !existsAfter(likeDocPath))
+        );
+    }
+
+    // ===============================================================
+    // A) Users Collection (Private — contains email PII)
+    // ===============================================================
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidUser(request.resource.data, userId) &&
+        ((isOwner(userId) && request.resource.data.role == 'user') || isAdmin());
+
+      allow update: if isSignedIn() &&
+        isValidUser(request.resource.data, userId) &&
+        createdAtImmutable() &&
+        ((isOwner(userId) &&
+          request.resource.data.uid == resource.data.uid &&
+          request.resource.data.role == resource.data.role &&
+          (!('isAnonymous' in resource.data) || request.resource.data.isAnonymous == resource.data.isAnonymous)) ||
+         isAdmin());
+
+      allow delete: if isAdmin();
+    }
+
+    // Public-to-signed-in user profiles (non-PII fields only: no email/role)
+    match /users_public/{userId} {
+      allow read: if isSignedIn();
+
+      allow create: if (isOwner(userId) || isAdmin()) &&
+        isValidPublicUser(request.resource.data, userId);
+
+      allow update: if (isOwner(userId) || isAdmin()) &&
+        isValidPublicUser(request.resource.data, userId) &&
+        createdAtImmutable() &&
+        request.resource.data.uid == resource.data.uid &&
+        (!('isAnonymous' in resource.data) || request.resource.data.isAnonymous == resource.data.isAnonymous);
+
+      allow delete: if isAdmin();
+    }
+
+    // ===============================================================
+    // B) Tools Catalog (Admin-curated developer tools)
+    // ===============================================================
+    match /tools/{toolId} {
+      allow read: if isSignedIn();
+
+      allow create: if isAdmin() &&
+        isValidTool(request.resource.data);
+
+      allow update: if isAdmin() &&
+        isValidTool(request.resource.data) &&
+        createdAtImmutable();
+
+      allow delete: if isAdmin();
+    }
+
+    // ===============================================================
+    // C) Tool Requests (User & guest submissions for review)
+    // ===============================================================
+    match /tool_requests/{requestId} {
+      allow read: if isSignedIn() &&
+        (resource.data.requesterUid == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidToolRequest(request.resource.data) &&
+        request.resource.data.requesterUid == request.auth.uid &&
+        request.resource.data.status == 'pending' &&
+        (!('adminNote' in request.resource.data) || request.resource.data.adminNote == null || request.resource.data.adminNote == '') &&
+        (!('reviewedAt' in request.resource.data) || request.resource.data.reviewedAt == null) &&
+        (!('reviewedByUid' in request.resource.data) || request.resource.data.reviewedByUid == null);
+
+      allow update: if isAdmin() &&
+        isValidToolRequest(request.resource.data) &&
+        areImmutableFieldsUnchanged(['requesterUid']) &&
+        createdAtImmutable() &&
+        (resource.data.status == 'pending' ||
+         request.resource.data.status == resource.data.status);
+
+      allow delete: if isAdmin() ||
+        (isSignedIn() &&
+         resource.data.requesterUid == request.auth.uid &&
+         resource.data.status == 'pending');
+    }
+
+    // ===============================================================
+    // D) Official Developer Blog
+    // ===============================================================
+    match /blog_posts/{postId} {
+      allow read: if isSignedIn() &&
+        (resource.data.isPublished == true || isAdmin());
+
+      allow create: if isAdmin() &&
+        isValidBlogPost(request.resource.data);
+
+      allow update: if isValidBlogPost(request.resource.data) &&
+        createdAtImmutable() &&
+        (
+          isAdmin() ||
+          (isSignedIn() &&
+           resource.data.isPublished == true &&
+           isValidAtomicLikeToggle(
+             'likeCount',
+             /databases/$(database)/documents/blog_posts/$(postId)/likes/$(request.auth.uid)
+           ))
+        );
+
+      allow delete: if isAdmin();
+
+      match /likes/{uid} {
+        allow read: if isSignedIn() &&
+          (isAdmin() ||
+           (exists(/databases/$(database)/documents/blog_posts/$(postId)) &&
+            get(/databases/$(database)/documents/blog_posts/$(postId)).data.isPublished == true));
+
+        allow create: if isOwner(uid) &&
+          exists(/databases/$(database)/documents/blog_posts/$(postId)) &&
+          get(/databases/$(database)/documents/blog_posts/$(postId)).data.isPublished == true &&
+          isValidLike(request.resource.data, uid);
+
+        allow update: if false;
+
+        allow delete: if isOwner(uid) || isAdmin();
+      }
+
+      match /comments/{commentId} {
+        allow read: if isSignedIn() &&
+          (isAdmin() ||
+           (exists(/databases/$(database)/documents/blog_posts/$(postId)) &&
+            get(/databases/$(database)/documents/blog_posts/$(postId)).data.isPublished == true));
+
+        allow create: if isSignedIn() &&
+          exists(/databases/$(database)/documents/blog_posts/$(postId)) &&
+          get(/databases/$(database)/documents/blog_posts/$(postId)).data.isPublished == true &&
+          isValidComment(request.resource.data) &&
+          request.resource.data.authorUid == request.auth.uid;
+
+        allow update: if false;
+
+        allow delete: if isAdmin() ||
+          (isSignedIn() && resource.data.authorUid == request.auth.uid);
+      }
+    }
+
+    // ===============================================================
+    // E) Community Feed
+    // ===============================================================
+    match /community_posts/{postId} {
+      allow read: if isSignedIn();
+
+      allow create: if isSignedIn() &&
+        isValidCommunityPost(request.resource.data) &&
+        request.resource.data.authorUid == request.auth.uid &&
+        request.resource.data.upvotes == 0 &&
+        request.resource.data.commentCount == 0;
+
+      allow update: if isValidCommunityPost(request.resource.data) &&
+        areImmutableFieldsUnchanged(['authorUid']) &&
+        createdAtImmutable() &&
+        (
+          isAdmin() ||
+          (isSignedIn() &&
+           resource.data.authorUid == request.auth.uid &&
+           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'body', 'topic', 'updatedAt'])) ||
+          (isSignedIn() &&
+           isValidAtomicLikeToggle(
+             'upvotes',
+             /databases/$(database)/documents/community_posts/$(postId)/likes/$(request.auth.uid)
+           )) ||
+          (isSignedIn() &&
+           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentCount']) &&
+           request.resource.data.commentCount is int &&
+           request.resource.data.commentCount == resource.data.commentCount + 1)
+        );
+
+      allow delete: if isAdmin() ||
+        (isSignedIn() && resource.data.authorUid == request.auth.uid);
+
+      match /likes/{uid} {
+        allow read: if isSignedIn() &&
+          exists(/databases/$(database)/documents/community_posts/$(postId));
+
+        allow create: if isOwner(uid) &&
+          exists(/databases/$(database)/documents/community_posts/$(postId)) &&
+          isValidLike(request.resource.data, uid);
+
+        allow update: if false;
+
+        allow delete: if isOwner(uid) || isAdmin();
+      }
+
+      match /comments/{commentId} {
+        allow read: if isSignedIn() &&
+          exists(/databases/$(database)/documents/community_posts/$(postId));
+
+        allow create: if isSignedIn() &&
+          exists(/databases/$(database)/documents/community_posts/$(postId)) &&
+          isValidComment(request.resource.data) &&
+          request.resource.data.authorUid == request.auth.uid;
+
+        allow update: if false;
+
+        allow delete: if isAdmin() ||
+          (isSignedIn() && resource.data.authorUid == request.auth.uid);
+      }
+    }
+
+    // ===============================================================
+    // F) Q & A Forum
+    // ===============================================================
+    match /questions/{questionId} {
+      allow read: if isSignedIn();
+
+      allow create: if isSignedIn() &&
+        isValidQuestion(request.resource.data) &&
+        request.resource.data.authorUid == request.auth.uid &&
+        request.resource.data.isResolved == false &&
+        (!('acceptedAnswerId' in request.resource.data) || request.resource.data.acceptedAnswerId == null || request.resource.data.acceptedAnswerId == '') &&
+        request.resource.data.answerCount == 0 &&
+        request.resource.data.upvotes == 0;
+
+      allow update: if isValidQuestion(request.resource.data) &&
+        areImmutableFieldsUnchanged(['authorUid']) &&
+        createdAtImmutable() &&
+        (
+          isAdmin() ||
+          (isSignedIn() &&
+           resource.data.authorUid == request.auth.uid &&
+           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+             'title', 'body', 'tags', 'isResolved', 'acceptedAnswerId', 'updatedAt'
+           ]) &&
+           (!('acceptedAnswerId' in request.resource.data) ||
+            request.resource.data.acceptedAnswerId == null ||
+            request.resource.data.acceptedAnswerId == '' ||
+            exists(/databases/$(database)/documents/questions/$(questionId)/answers/$(request.resource.data.acceptedAnswerId)))) ||
+          (isSignedIn() &&
+           isValidAtomicLikeToggle(
+             'upvotes',
+             /databases/$(database)/documents/questions/$(questionId)/likes/$(request.auth.uid)
+           )) ||
+          (isSignedIn() &&
+           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answerCount']) &&
+           request.resource.data.answerCount is int &&
+           request.resource.data.answerCount == resource.data.answerCount + 1)
+        );
+
+      allow delete: if isAdmin() ||
+        (isSignedIn() && resource.data.authorUid == request.auth.uid);
+
+      match /likes/{uid} {
+        allow read: if isSignedIn() &&
+          exists(/databases/$(database)/documents/questions/$(questionId));
+
+        allow create: if isOwner(uid) &&
+          exists(/databases/$(database)/documents/questions/$(questionId)) &&
+          isValidLike(request.resource.data, uid);
+
+        allow update: if false;
+
+        allow delete: if isOwner(uid) || isAdmin();
+      }
+
+      match /answers/{answerId} {
+        allow read: if isSignedIn() &&
+          exists(/databases/$(database)/documents/questions/$(questionId));
+
+        allow create: if isSignedIn() &&
+          exists(/databases/$(database)/documents/questions/$(questionId)) &&
+          isValidAnswer(request.resource.data) &&
+          request.resource.data.authorUid == request.auth.uid &&
+          request.resource.data.isAccepted == false &&
+          request.resource.data.upvotes == 0;
+
+        allow update: if isValidAnswer(request.resource.data) &&
+          areImmutableFieldsUnchanged(['authorUid']) &&
+          createdAtImmutable() &&
+          (
+            isAdmin() ||
+            (isSignedIn() &&
+             resource.data.authorUid == request.auth.uid &&
+             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['body', 'updatedAt'])) ||
+            (isSignedIn() &&
+             exists(/databases/$(database)/documents/questions/$(questionId)) &&
+             get(/databases/$(database)/documents/questions/$(questionId)).data.authorUid == request.auth.uid &&
+             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isAccepted'])) ||
+            (isSignedIn() &&
+             isValidAtomicLikeToggle(
+               'upvotes',
+               /databases/$(database)/documents/questions/$(questionId)/answers/$(answerId)/likes/$(request.auth.uid)
+             ))
+          );
+
+        allow delete: if isAdmin() ||
+          (isSignedIn() && resource.data.authorUid == request.auth.uid);
+
+        match /likes/{uid} {
+          allow read: if isSignedIn() &&
+            exists(/databases/$(database)/documents/questions/$(questionId)/answers/$(answerId));
+
+          allow create: if isOwner(uid) &&
+            exists(/databases/$(database)/documents/questions/$(questionId)/answers/$(answerId)) &&
+            isValidLike(request.resource.data, uid);
+
+          allow update: if false;
+
+          allow delete: if isOwner(uid) || isAdmin();
+        }
+      }
+    }
+
+    // ===============================================================
+    // G) Default Deny Fallback
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

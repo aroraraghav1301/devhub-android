@@ -1,0 +1,19 @@
+{
+  "auth": {
+    "providers": {
+      "anonymous": true,
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "DevHub Platform",
+        "supportEmail": "raghavarora1301@gmail.com",
+        "authorizedRedirectUris": [
+          "https://devhub-platform-261210.firebaseapp.com/__/auth/handler"
+        ]
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  }
+}
