@@ -524,7 +524,7 @@ private fun ToolRequestStatusCard(request: ToolRequest) {
             }
             Spacer(Modifier.height(4.dp))
             Text("Creator: ${request.creatorName}", style = MaterialTheme.typography.labelLarge, color = DevHubColors.SlateMuted)
-            if (request.adminNote.isNotBlank()) {
+            if (!request.adminNote.isNullOrBlank()) {
                 Spacer(Modifier.height(6.dp))
                 Text("Reviewer note: ${request.adminNote}", style = MaterialTheme.typography.bodyMedium, color = DevHubColors.NavyText)
             }

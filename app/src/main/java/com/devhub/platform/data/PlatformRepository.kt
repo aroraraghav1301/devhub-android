@@ -243,8 +243,6 @@ class PlatformRepository(
             "tags" to listOf(category.trim().lowercase().take(40)).filter { it.isNotEmpty() },
             "status" to "pending",
             "adminNote" to "",
-            "reviewedAt" to null,
-            "reviewedByUid" to null,
             "createdAt" to now,
             "updatedAt" to now
         )

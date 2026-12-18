@@ -47,9 +47,9 @@ data class ToolRequest(
     val repoUrl: String = "",
     val tags: List<String> = emptyList(),
     val status: String = "pending",
-    val adminNote: String = "",
+    val adminNote: String? = null,
     val reviewedAt: Timestamp? = null,
-    val reviewedByUid: String = "",
+    val reviewedByUid: String? = null,
     val createdAt: Timestamp? = null,
     val updatedAt: Timestamp? = null
 )
