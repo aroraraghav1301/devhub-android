@@ -7,6 +7,7 @@ import androidx.credentials.GetCredentialRequest
 import com.devhub.platform.R
 import com.devhub.platform.model.UserProfile
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
@@ -102,14 +103,27 @@ class AuthRepository(
                 .setAutoSelectEnabled(false)
                 .build()
 
-            val request = GetCredentialRequest.Builder()
-                .addCredentialOption(googleIdOption)
-                .build()
-
-            val credentialResponse = credentialManager.getCredential(
-                request = request,
-                context = context
-            )
+            // GetGoogleIdOption is preferred when an account is already known on
+            // the device. Some devices return "No credentials" for it even with
+            // authorizedAccounts=false, so retry with the explicit Google sign-in
+            // option, which opens the account chooser for new users as well.
+            val credentialResponse = try {
+                credentialManager.getCredential(
+                    request = GetCredentialRequest.Builder()
+                        .addCredentialOption(googleIdOption)
+                        .build(),
+                    context = context
+                )
+            } catch (_: Exception) {
+                val signInWithGoogleOption = GetSignInWithGoogleOption.Builder(webClientId)
+                    .build()
+                credentialManager.getCredential(
+                    request = GetCredentialRequest.Builder()
+                        .addCredentialOption(signInWithGoogleOption)
+                        .build(),
+                    context = context
+                )
+            }
             val credential = credentialResponse.credential
             if (credential !is CustomCredential ||
                 credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
