@@ -14,11 +14,11 @@
       },
       "oauth_client": [
         {
-          "client_id": "119425417361-d7f4vigm8keng53tn7aqp9shgqtuvtma.apps.googleusercontent.com",
+          "client_id": "119425417361-3nkcb2g3bb9so2barj6fc6o7072iv1n7.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.devhub.platform",
-            "certificate_hash": "dcbb5b31e0c96850df8afa38e8c6d34894994294"
+            "certificate_hash": "630bf2daf796df29702180677512b50c220ddd52"
           }
         },
         {
