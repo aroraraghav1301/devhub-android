@@ -438,7 +438,7 @@ fun ProfileAndAdminScreen(
             }
 
             // Pending Tool Requests Queue
-            val pendingRequests = allRequests.filter { it.status == "pending" }
+            val pendingRequests = allRequests.filter { it.status.trim().equals("pending", ignoreCase = true) }
             item {
                 Text(
                     text = "Pending Tool Requests (${pendingRequests.size})",

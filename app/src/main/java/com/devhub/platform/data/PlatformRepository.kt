@@ -154,8 +154,7 @@ class PlatformRepository(
     fun observeAnswers(questionId: String): Flow<List<Answer>> = callbackFlow {
         val reg = db.collection("questions").document(questionId)
             .collection("answers")
-            .orderBy("isAccepted", Query.Direction.DESCENDING)
-            .orderBy("upvotes", Query.Direction.DESCENDING)
+            .orderBy("createdAt", Query.Direction.ASCENDING)
             .addSnapshotListener { snap, err ->
                 if (err != null) {
                     trySend(emptyList())
@@ -163,7 +162,9 @@ class PlatformRepository(
                 }
                 val list = snap?.documents?.mapNotNull { doc ->
                     doc.toObject(Answer::class.java)?.copy(id = doc.id)
-                }.orEmpty()
+                }.orEmpty().sortedWith(
+                    compareByDescending<Answer> { it.isAccepted }.thenByDescending { it.upvotes }
+                )
                 trySend(list)
             }
         awaitClose { reg.remove() }
