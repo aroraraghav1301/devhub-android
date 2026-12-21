@@ -39,7 +39,7 @@ jobs:
       - name: Build signed release APK
         run: gradle assembleRelease --no-daemon --stacktrace
         env:
-          ANDROID_KEYSTORE_PATH: app/devhub-release.jks
+          ANDROID_KEYSTORE_PATH: devhub-release.jks
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
