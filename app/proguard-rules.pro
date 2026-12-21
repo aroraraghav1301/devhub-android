@@ -1,2 +1,3 @@
 -keepattributes Signature,InnerClasses,EnclosingMethod
+-keep class com.devhub.platform.model.** { *; }
 -keepclassmembers class com.devhub.platform.model.** { *; }
