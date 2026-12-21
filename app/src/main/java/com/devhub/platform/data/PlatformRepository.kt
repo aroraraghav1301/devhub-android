@@ -11,6 +11,7 @@ import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -119,9 +120,14 @@ class PlatformRepository(
     }
 
     fun observeQuestions(): Flow<List<Question>> = callbackFlow {
-        val reg = db.collection("questions")
-            .orderBy("createdAt", Query.Direction.DESCENDING)
-            .addSnapshotListener { snap, err ->
+        val query = db.collection("questions").orderBy("createdAt", Query.Direction.DESCENDING)
+        runCatching { query.get(Source.SERVER).await() }.onSuccess { snap ->
+            val list = snap.documents.mapNotNull { doc ->
+                doc.toObject(Question::class.java)?.copy(id = doc.id)
+            }
+            trySend(list)
+        }
+        val reg = query.addSnapshotListener { snap, err ->
                 if (err != null) {
                     trySend(emptyList())
                     return@addSnapshotListener
@@ -152,10 +158,15 @@ class PlatformRepository(
     }
 
     fun observeAnswers(questionId: String): Flow<List<Answer>> = callbackFlow {
-        val reg = db.collection("questions").document(questionId)
-            .collection("answers")
-            .orderBy("createdAt", Query.Direction.ASCENDING)
-            .addSnapshotListener { snap, err ->
+        val query = db.collection("questions").document(questionId)
+            .collection("answers").orderBy("createdAt", Query.Direction.ASCENDING)
+        runCatching { query.get(Source.SERVER).await() }.onSuccess { snap ->
+            val list = snap.documents.mapNotNull { doc ->
+                doc.toObject(Answer::class.java)?.copy(id = doc.id)
+            }.sortedWith(compareByDescending<Answer> { it.isAccepted }.thenByDescending { it.upvotes })
+            trySend(list)
+        }
+        val reg = query.addSnapshotListener { snap, err ->
                 if (err != null) {
                     trySend(emptyList())
                     return@addSnapshotListener
