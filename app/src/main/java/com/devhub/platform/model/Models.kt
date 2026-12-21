@@ -1,6 +1,7 @@
 package com.devhub.platform.model
 
 import com.google.firebase.Timestamp
+import com.google.firebase.firestore.PropertyName
 
 data class UserProfile(
     val uid: String = "",
@@ -9,7 +10,7 @@ data class UserProfile(
     val photoUrl: String = "",
     val bio: String = "",
     val role: String = "user",
-    val isAnonymous: Boolean = false,
+    @get:PropertyName("isAnonymous") val isAnonymous: Boolean = false,
     val createdAt: Timestamp? = null,
     val updatedAt: Timestamp? = null
 )
@@ -25,7 +26,7 @@ data class DevTool(
     val websiteUrl: String = "",
     val repoUrl: String = "",
     val iconUrl: String = "",
-    val isFeatured: Boolean = false,
+    @get:PropertyName("isFeatured") val isFeatured: Boolean = false,
     val createdByUid: String = "",
     val createdAt: Timestamp? = null,
     val updatedAt: Timestamp? = null
@@ -65,7 +66,7 @@ data class BlogPost(
     val coverImageUrl: String = "",
     val authorUid: String = "",
     val authorName: String = "",
-    val isPublished: Boolean = true,
+    @get:PropertyName("isPublished") val isPublished: Boolean = true,
     val likeCount: Int = 0,
     val readTimeMinutes: Int = 3,
     val publishedAt: Timestamp? = null,
@@ -106,7 +107,7 @@ data class Question(
     val title: String = "",
     val body: String = "",
     val tags: List<String> = emptyList(),
-    val isResolved: Boolean = false,
+    @get:PropertyName("isResolved") val isResolved: Boolean = false,
     val acceptedAnswerId: String = "",
     val answerCount: Int = 0,
     val upvotes: Int = 0,
@@ -120,7 +121,7 @@ data class Answer(
     val authorName: String = "",
     val authorPhotoUrl: String = "",
     val body: String = "",
-    val isAccepted: Boolean = false,
+    @get:PropertyName("isAccepted") val isAccepted: Boolean = false,
     val upvotes: Int = 0,
     val createdAt: Timestamp? = null,
     val updatedAt: Timestamp? = null
