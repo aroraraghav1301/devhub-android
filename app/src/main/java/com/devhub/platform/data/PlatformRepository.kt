@@ -537,6 +537,7 @@ class PlatformRepository(
         val now = Timestamp.now()
         val qRef = db.collection("questions").document(questionId)
         val ansRef = qRef.collection("answers").document(answerId)
+        val answers = qRef.collection("answers").get().await()
         val batch = db.batch()
         batch.update(
             qRef,
@@ -546,7 +547,9 @@ class PlatformRepository(
                 "updatedAt" to now
             )
         )
-        batch.update(ansRef, "isAccepted", true)
+        answers.documents.forEach { answer ->
+            batch.update(answer.reference, mapOf("isAccepted" to (answer.id == answerId), "updatedAt" to now))
+        }
         batch.commit().await()
     }
 
